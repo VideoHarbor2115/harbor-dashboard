@@ -12,6 +12,7 @@ Newest entry at the top. History and reasoning — for current verified state se
 - Identified the **real** production project: `harbor-team/harbor-dashboard-qcr6` → https://harbor-dashboard-qcr6.vercel.app. There is a near-identical project called plain `harbor-dashboard` that is an empty 890-byte shell with no production URL — ignore it.
 - Overwrote all four production env vars to the Swift values and confirmed the deploy picked them up.
 - Fixed a players-array shape bug (see below) and shipped it as `064bcc6`. Verified live.
+- Made the **Domain** row in "Server Overview" click-to-copy (`ebdbff7`), with a `⧉ → ✓ copied` affordance and a 2s reset. Reused the `InfoRow` component via a new `copyable` prop rather than adding a second copy handler.
 
 ### Key decisions / lessons
 
@@ -33,10 +34,14 @@ Fix: added `toPlayerName(entry)` in `src/lib/server-status.ts`, which accepts ei
 
 **Ghost characters in output.** PowerShell reports `—` and `✓` as mojibake (`â€”`, `Γùï`) when reading UTF-8 files. The files themselves are fine — this is console encoding, not corruption. Don't "fix" it.
 
+**Verifying a client-rendered page with `Invoke-WebRequest` is a trap.**
+`ServerStatus.tsx` returns a "Raising anchor, loading harbor status..." shell on first paint and only fills in after a client fetch. So the raw SSR HTML of `/` contains **no** "Server Overview", **no** "Copy Domain" — which made a shipped change look missing. To verify anything in the status card you must load it in a real browser (or check `/api/server-info`), not regex the HTML. The IP button also fell back to the raw IP because `initialData`/`data.ipAddress` is the resolved IP, not the domain — expected.
+
 ### Files modified
 | Path | Change |
 |---|---|
 | `src/lib/server-status.ts` | `toPlayerName()` normalizer; `players?: unknown[]` |
+| `src/components/ServerStatus.tsx` | `InfoRow` gained `copyable` prop; Domain row is now a copy button |
 
 ### Pending / in progress
 - `VM_STATUS_URL` still exists in Vercel production. Deletion genuinely needs approval; harmless to leave (the build ignores `ping` from it, and uptime already reads `—`).
