@@ -46,17 +46,63 @@ type VmStatusReport = {
   checked_at?: string;
 };
 
+type SwiftStatusResponse = {
+  state?: string;
+  label?: string;
+  players?: string[];
+};
+
+// States that mean "not open for players" — looking at the raw state is more
+// accurate than the display label, which can read "Online" mid-restart.
+const NOT_SERVING_STATES = new Set(['offline', 'stopped', 'stopping', 'starting']);
+
+/**
+ * Reads the SwiftServers status endpoint (the same JSON their own status page
+ * polls). This is our source of truth for online/offline because it reflects
+ * the hosting panel's view of the process, not a probe of the game port.
+ *
+ * Returns null when the endpoint is unset or unreachable, so the caller can
+ * fall back to the Minecraft ping instead.
+ */
+async function getSwiftState(): Promise<{ online: boolean; players: string[] | null } | null> {
+  const statusUrl = process.env.STATUS_URL;
+  if (!statusUrl) return null;
+
+  try {
+    const response = await fetch(statusUrl, {
+      cache: 'no-store',
+      headers: { Accept: 'application/json' },
+    });
+    if (!response.ok) {
+      console.error('Swift status request failed', await response.text());
+      return null;
+    }
+
+    const data = (await response.json()) as SwiftStatusResponse;
+    if (!data || typeof data.state !== 'string') return null;
+
+    const state = data.state.toLowerCase();
+    return {
+      online: !NOT_SERVING_STATES.has(state),
+      players: Array.isArray(data.players) ? data.players : null,
+    };
+  } catch (error) {
+    console.error('Swift status integration error', error);
+    return null;
+  }
+}
+
 async function getVmReport(): Promise<Partial<ServerSnapshot>> {
   const vmStatusUrl = process.env.VM_STATUS_URL;
   if (!vmStatusUrl) {
-    return { uptime: '—', ping: '—' };
+    return { uptime: '—' };
   }
 
   try {
     const response = await fetch(vmStatusUrl, { cache: 'no-store' });
     if (!response.ok) {
       console.error('VM status report request failed', await response.text());
-      return { uptime: '—', ping: '—' };
+      return { uptime: '—' };
     }
     const data = (await response.json()) as VmStatusReport;
 
@@ -65,12 +111,11 @@ async function getVmReport(): Promise<Partial<ServerSnapshot>> {
       : data.server_uptime_seconds != null
         ? `${data.server_uptime_seconds}s`
         : '—';
-    const ping = data.ping_ms != null ? `${data.ping_ms} ms` : '—';
 
-    return { uptime, ping };
+    return { uptime };
   } catch (error) {
     console.error('VM status report integration error', error);
-    return { uptime: '—', ping: '—' };
+    return { uptime: '—' };
   }
 }
 
@@ -82,7 +127,21 @@ export async function getServerStatus(): Promise<ServerSnapshot> {
     return fallbackSnapshot;
   }
 
-  const vmReport = await getVmReport();
+  // Uptime (optional) and Swift's own view of the server state, fetched together.
+  const [vmReport, swiftState] = await Promise.all([getVmReport(), getSwiftState()]);
+
+  // The host panel says the process is down or transitioning — trust it and
+  // skip the Minecraft ping, which can still report stale player counts.
+  if (swiftState && !swiftState.online) {
+    return {
+      ...fallbackSnapshot,
+      status: 'offline',
+      ipAddress: host,
+      port,
+      domain: process.env.SERVER_DOMAIN || host,
+      uptime: vmReport.uptime ?? '—',
+    };
+  }
 
   try {
     const response = await fetch(
@@ -99,10 +158,15 @@ export async function getServerStatus(): Promise<ServerSnapshot> {
     const domain = process.env.SERVER_DOMAIN || data.host || host;
 
     // mcstatus.io can return false positives - check if max players is 0 (server likely offline)
-    const isOnline = data.online && (data.players?.max ?? 0) > 0;
-    
+    const pingSaysOnline = data.online && (data.players?.max ?? 0) > 0;
+    // When the panel reports a state, it wins (hybrid source).
+    const isOnline = swiftState ? swiftState.online && pingSaysOnline : pingSaysOnline;
+
     // Extract player names
-    const playerList = data.players?.list?.map(p => p.name_clean || p.name_raw || 'Unknown').slice(0, 10) || [];
+    const pingList = data.players?.list?.map(p => p.name_clean || p.name_raw || 'Unknown') ?? [];
+    const playerList = (swiftState?.players ?? pingList).slice(0, 10);
+    // Prefer the panel's player count; it includes the same names the panel shows.
+    const playerCount = swiftState?.players ? String(swiftState.players.length) : null;
     const rawVersion = data.version?.name_clean || data.version?.name_raw || '—';
     // Don't show "OFFLINE" as version - it's just the MOTD
     const version = rawVersion === 'OFFLINE' ? '—' : rawVersion;
@@ -110,12 +174,16 @@ export async function getServerStatus(): Promise<ServerSnapshot> {
     const motd = data.motd?.clean || data.motd?.raw || '—';
 
     return {
-      users: isOnline && data.players?.online != null ? String(data.players.online) : '—',
+      users: isOnline
+        ? (playerCount ?? (data.players?.online != null ? String(data.players.online) : '—'))
+        : '—',
       status: isOnline ? 'online' : 'offline',
       ipAddress: data.ip_address || data.host || host,
       port: data.port ? String(data.port) : port,
       uptime: vmReport.uptime ?? '—',
-      ping: vmReport.ping ?? '—',
+      // SwiftServers publishes no latency figure, and we are not going to invent
+      // one. Stays as the em-dash placeholder until a real source exists.
+      ping: '—',
       domain,
       players: playerList,
       version,
@@ -126,7 +194,6 @@ export async function getServerStatus(): Promise<ServerSnapshot> {
     return {
       ...fallbackSnapshot,
       uptime: vmReport.uptime ?? '—',
-      ping: vmReport.ping ?? '—',
     };
   }
 }

@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# vm-reporter.sh — run on your Falix VM (Linux) to publish uptime + ping
+# vm-reporter.sh — run on a Linux host you control to publish uptime
 # every 60 seconds via cron. Writes /var/www/html/status.json (web root)
 # so the public dashboard can read it without exposing any secrets.
+#
+# Optional: the dashboard needs this only for uptime. It shows '—' without it.
 #
 # Setup (run once on the VM):
 #   1. Place this file in /root/ and:  chmod +x /root/vm-reporter.sh

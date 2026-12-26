@@ -23,6 +23,7 @@ const navGroups: NavGroup[] = [
     items: [
       { href: '/rules', label: 'Rules', icon: '📜' },
       { href: '/vote', label: 'Vote', icon: '🗳️' },
+      { href: '/donate', label: 'Donate', icon: '💙' },
       { href: '/news', label: 'News', icon: '📰' },
       { href: '/gallery', label: 'Gallery', icon: '📸' },
       { href: '/social', label: 'Social', icon: '🌐' },
