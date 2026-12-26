@@ -37,9 +37,10 @@ Newest entry at the top. History and reasoning — for current verified state se
 | `JOURNAL.md` | Created (this file) |
 
 ### Pending / in progress
-- **Vercel env vars not yet updated by the user.** Must set `SERVER_HOST`, `SERVER_PORT`, `SERVER_DOMAIN`, `STATUS_URL` in the Vercel dashboard and redeploy, or the live site still shows Falix.
+- **Vercel env vars BLOCKED — needs team approval.** The CLI can `env add` but `env rm` / overwrite of an existing name is refused: *"Can't remove environment variable X without approval."* The logged-in account is not a permission that allows editing env vars. `SERVER_HOST`, `SERVER_PORT`, `SERVER_DOMAIN` still hold Falix values; `VM_STATUS_URL` is still set. Either fix them in the Vercel dashboard with approval, or grant the account the permission.
+- `STATUS_URL` **was** added successfully to production (`https://harbormc.swiftservers.org/status`).
+- Commit `8fc1f71` created locally but **not pushed**. `origin/master` is still at `48fb25c`, so the live site is running the old build.
 - Donations: button is a disabled placeholder. Needs a real payment URL before it goes live.
-- Live Vercel URL is still unknown — never recorded anywhere in the repo.
 
 ### Notes for next session
 - `vm/vm-reporter.sh` is **optional and probably unusable** on managed Swift hosting (no shell access). Uptime will show `—` until a machine exists to run it.

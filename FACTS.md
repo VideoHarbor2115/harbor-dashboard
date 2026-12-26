@@ -6,8 +6,10 @@
 | 框架 | Next.js 14.2.35 (App Router) | `npm run build` 輸出 | 2026-08-01 |
 | 樣式方案 | Tailwind CSS 3.4.4 | tailwind.config.ts | 2026-08-01 |
 | 語言 | TypeScript 5.5 | tsconfig.json | 2026-08-01 |
-| 部署目標 | Vercel（免費方案） | 設計決策 | 2026-08-01 |
-| Build 狀態 | ✅ 通過，零錯誤 | `npm run build` | 2026-08-01 |
+| 部署目標 | Vercel（免費方案）— 專案 `harbor-team/harbor-dashboard-qcr6`；正式網址 `https://harbor-dashboard-qcr6.vercel.app` | `vercel project ls` + 實測 HTTP 200 | 2026-12-25 |
+| 另有一個空專案 | `harbor-dashboard`（無 production URL，僅 890 bytes 空殼）— 非正式站，勿誤用 | 實測 200 但無內容 | 2026-12-25 |
+| Build 狀態 | ✅ 通過，零錯誤（17 條路由，含 /donate） | `npm run build` | 2026-12-25 |
+| 部署來源 | GitHub `VideoHarbor2115/harbor-dashboard`（origin）；git push 觸發自動部署 | `git remote -v` | 2026-12-25 |
 
 ## 架構
 
