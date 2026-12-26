@@ -231,7 +231,7 @@ export function ServerStatus({ initialData }: { initialData: ServerSnapshot }) {
           <div className="glass-card rounded-2xl p-5">
             <h2 className="text-lg font-semibold text-white">Server Overview</h2>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              <InfoRow label="Domain" value={data.domain ?? '—'} />
+              <InfoRow label="Domain" value={data.domain ?? '—'} copyable />
               <InfoRow label="Version" value={data.version ?? '—'} />
               <InfoRow label="Ping" value={data.ping ?? '—'} />
               <InfoRow label="Status" value={data.status ?? '—'} />
@@ -288,13 +288,49 @@ function StatCard({ label, value, accent, icon }: { label: string; value: string
   );
 }
 
-function InfoRow({ label, value, link }: { label: string; value: string; link?: string }) {
+function InfoRow({ label, value, link, copyable }: { label: string; value: string; link?: string; copyable?: boolean }) {
+  const [copied, setCopied] = useState(false);
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // clipboard unavailable — ignore
+    }
+  };
+
   const content = (
     <>
-      <div className="text-xs uppercase tracking-[0.24em] text-cyan-300">{label}</div>
-      <div className="mt-1 text-sm font-medium text-white">{value}</div>
+      <div className="flex items-center gap-2 text-xs uppercase tracking-[0.24em] text-cyan-300">
+        <span>{label}</span>
+        {copyable && (
+          <span
+            className={`normal-case tracking-normal transition ${copied ? 'text-teal-300' : 'text-cyan-400/60'}`}
+            aria-hidden="true"
+          >
+            {copied ? '✓ copied' : '⧉'}
+          </span>
+        )}
+      </div>
+      <div className="mt-1 break-all text-sm font-medium text-white">{value}</div>
     </>
   );
+
+  if (copyable) {
+    return (
+      <button
+        type="button"
+        onClick={copy}
+        title={copied ? 'Copied to clipboard' : `Copy ${value}`}
+        aria-label={copied ? `${label} copied to clipboard` : `Copy ${label}`}
+        className="cursor-pointer rounded-xl border border-cyan-300/10 bg-cyan-900/20 px-3 py-2 text-left transition hover:border-cyan-400/40 hover:bg-cyan-800/40"
+      >
+        {content}
+      </button>
+    );
+  }
 
   if (link) {
     return (
