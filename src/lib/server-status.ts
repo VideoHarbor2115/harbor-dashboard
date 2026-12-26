@@ -49,12 +49,24 @@ type VmStatusReport = {
 type SwiftStatusResponse = {
   state?: string;
   label?: string;
-  players?: string[];
+  // The panel has returned plain strings historically, and player objects
+  // ({name, uuid, headUrl}) as of 2026-12. Accept either.
+  players?: unknown[];
 };
 
 // States that mean "not open for players" — looking at the raw state is more
 // accurate than the display label, which can read "Online" mid-restart.
 const NOT_SERVING_STATES = new Set(['offline', 'stopped', 'stopping', 'starting']);
+
+/** Normalises one entry of the panel's players array into a bare username. */
+function toPlayerName(entry: unknown): string {
+  if (typeof entry === 'string') return entry;
+  if (entry && typeof entry === 'object') {
+    const candidate = (entry as { name?: unknown }).name;
+    if (typeof candidate === 'string') return candidate;
+  }
+  return '';
+}
 
 /**
  * Reads the SwiftServers status endpoint (the same JSON their own status page
@@ -82,9 +94,13 @@ async function getSwiftState(): Promise<{ online: boolean; players: string[] | n
     if (!data || typeof data.state !== 'string') return null;
 
     const state = data.state.toLowerCase();
+    const names = Array.isArray(data.players)
+      ? data.players.map(toPlayerName).filter((name) => name.length > 0)
+      : null;
+
     return {
       online: !NOT_SERVING_STATES.has(state),
-      players: Array.isArray(data.players) ? data.players : null,
+      players: names,
     };
   } catch (error) {
     console.error('Swift status integration error', error);
